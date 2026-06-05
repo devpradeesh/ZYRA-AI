@@ -2,6 +2,7 @@ from groq import Groq
 from json import load, dump
 import datetime
 from dotenv import dotenv_values
+from Memory import get_all_memory, remember, forget
 
 env_vars = dotenv_values(".env")
 
@@ -62,6 +63,44 @@ def ChatBot(Query):
 
         with open(r"Data\ChatLog.json", "r") as f:
             messages = load(f)
+
+        query_lower = Query.lower().strip()
+
+        # -------------------------------
+        # Forget Memory
+        # -------------------------------
+
+        if query_lower.startswith("forget my "):
+
+            try:
+                key = Query[10:].strip().lower()
+
+                if forget(key):
+                    return f"Okay macha, I forgot your {key}."
+
+                return f"I don't remember any {key}."
+
+            except Exception as e:
+                print("Forget Error:", e)
+
+        # -------------------------------
+        # Show All Memories
+        # -------------------------------
+
+        if query_lower == "what do you know about me":
+
+            memory = get_all_memory()
+
+            if not memory:
+                return "I don't know anything about you yet."
+
+            response = "I know the following about you:\n\n"
+
+            for key, value in memory.items():
+                response += f"Your {key} is {value}.\n"
+
+            return response
+
         # -------------------------------
         # Automatic Memory Saving
         # -------------------------------
@@ -71,7 +110,7 @@ def ChatBot(Query):
         if query_lower.startswith("remember my ") and " is " in query_lower:
 
             try:
-                content = Query[12:]  # remove "remember my "
+                content = Query[12:]
 
                 parts = content.split(" is ", 1)
 
@@ -79,13 +118,25 @@ def ChatBot(Query):
                     key = parts[0].strip().lower()
                     value = parts[1].strip()
 
+                    existing = get_all_memory()
+
+                    if key in existing:
+                        old_value = existing[key]
+
+                        remember(key, value)
+
+                        return (
+                            f"Okay macha, updating your {key} "
+                            f"from {old_value} to {value}."
+                        )
+
                     remember(key, value)
 
-                    return f"Okay macha, I'll remember that. Your {key} is {value}."
+                    return f"Okay macha, I'll remember that. " f"Your {key} is {value}."
 
             except Exception as e:
                 print("Memory Save Error:", e)
-                
+
         memory = get_all_memory()
 
         messages.append({"role": "user", "content": f"{Query}"})
@@ -130,12 +181,10 @@ def ChatBot(Query):
             dump(messages, f, indent=4)
 
         return AnswerModifier(Answer=Answer)
-    except Exception as e:
 
+    except Exception as e:
         print(f"Error: {e}")
-        with open(r"Data\ChatLog.json", "w") as f:
-            dump([], f, indent=4)
-        return ChatBot(Query)
+        return "Sorry macha, my brain is having trouble right now."
 
 
 if __name__ == "__main__":
