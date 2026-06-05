@@ -62,14 +62,54 @@ def ChatBot(Query):
 
         with open(r"Data\ChatLog.json", "r") as f:
             messages = load(f)
+        # -------------------------------
+        # Automatic Memory Saving
+        # -------------------------------
+
+        query_lower = Query.lower().strip()
+
+        if query_lower.startswith("remember my ") and " is " in query_lower:
+
+            try:
+                content = Query[12:]  # remove "remember my "
+
+                parts = content.split(" is ", 1)
+
+                if len(parts) == 2:
+                    key = parts[0].strip().lower()
+                    value = parts[1].strip()
+
+                    remember(key, value)
+
+                    return f"Okay macha, I'll remember that. Your {key} is {value}."
+
+            except Exception as e:
+                print("Memory Save Error:", e)
+                
+        memory = get_all_memory()
 
         messages.append({"role": "user", "content": f"{Query}"})
 
         completion = client.chat.completions.create(
             model="llama-3.1-8b-instant",
-            messages=SystemChatBot
-            + [{"role": "system", "content": RealtimeInformation()}]
-            + messages,
+            messages=(
+                SystemChatBot
+                + [
+                    {
+                        "role": "system",
+                        "content": f"""
+            User Memory:
+            {memory}
+
+            Use this information whenever the user asks about themselves.
+            If information exists in memory, answer using it.
+            If the user tells you to remember something, acknowledge it naturally.
+            """,
+                    }
+                ]
+                + [{"role": "system", "content": RealtimeInformation()}]
+                + messages
+            ),
             max_tokens=1024,
             temperature=0.7,
             top_p=1,
